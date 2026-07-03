@@ -3,21 +3,38 @@
 import { useState } from "react";
 
 export default function ContactPage() {
-    const [formData, setFormData] = useState({ name: "", email: "", phone: "", postcode: "", message: "", projectType: "" });
+    const [formData, setFormData] = useState({ name: "", email: "", phone: "", postcode: "", message: "", projectType: "", company: "" });
     const [submitted, setSubmitted] = useState(false);
+    const [errorMessage, setErrorMessage] = useState("");
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        const res = await fetch("https://api.web3forms.com/submit", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify({
-                access_key: "9e316736-1844-4817-b5ef-4245ae83e7ce",
-                subject: "New Contact Enquiry — Hampstead Renovations",
-                ...formData,
-            }),
-        });
-        if (res.ok) setSubmitted(true);
+        setErrorMessage("");
+        setIsSubmitting(true);
+
+        try {
+            const res = await fetch("/api/contact", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Accept: "application/json" },
+                body: JSON.stringify({
+                    subject: "New Contact Enquiry - Hampstead Renovations",
+                    ...formData,
+                    source: typeof window !== "undefined" ? window.location.href : "",
+                }),
+            });
+            const result = await res.json().catch(() => null);
+
+            if (!res.ok || !result?.success) {
+                throw new Error(result?.error || "We could not send your message right now.");
+            }
+
+            setSubmitted(true);
+        } catch (error) {
+            setErrorMessage(error instanceof Error ? error.message : "We could not send your message right now.");
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     return (
@@ -35,6 +52,10 @@ export default function ContactPage() {
                         <div className="form-section">
                             {!submitted ? (
                                 <form onSubmit={handleSubmit}>
+                                    <div aria-hidden="true" style={{ position: "absolute", left: "-9999px", height: "1px", width: "1px", overflow: "hidden" }}>
+                                        <label>Company</label>
+                                        <input type="text" tabIndex={-1} autoComplete="off" value={formData.company} onChange={e => setFormData({ ...formData, company: e.target.value })} />
+                                    </div>
                                     <div className="form-row">
                                         <div className="form-group">
                                             <label className="label">Name *</label>
@@ -71,7 +92,8 @@ export default function ContactPage() {
                                         <label className="label">Tell us about your project</label>
                                         <textarea className="input textarea" rows={4} value={formData.message} onChange={e => setFormData({ ...formData, message: e.target.value })}></textarea>
                                     </div>
-                                    <button type="submit" className="btn btn-primary btn-lg full-width">Request a Survey</button>
+                                    {errorMessage && <p className="form-error">{errorMessage}</p>}
+                                    <button type="submit" className="btn btn-primary btn-lg full-width" disabled={isSubmitting}>{isSubmitting ? "Sending..." : "Request a Survey"}</button>
                                 </form>
                             ) : (
                                 <div className="success">
@@ -123,6 +145,7 @@ export default function ContactPage() {
         .form-group { margin-bottom: 20px; }
         .textarea { resize: vertical; }
         .full-width { width: 100%; }
+        .form-error { color: #b42318; font-size: 0.95rem; margin-bottom: 20px; }
         .success { text-align: center; padding: 60px 0; }
         .success-icon { display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; background: #059669; color: white; font-size: 2rem; border-radius: 50%; margin-bottom: 24px; }
         .info-section { display: flex; flex-direction: column; gap: 24px; }
